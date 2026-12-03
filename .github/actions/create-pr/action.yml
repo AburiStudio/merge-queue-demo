@@ -81,7 +81,11 @@ runs:
         set -e
         if [ "$create_status" -eq 0 ]; then
           echo "$create_out"
-          echo "number=$(gh pr view --json number --jq '.number')" >> "$GITHUB_OUTPUT"
+          number="$(gh pr view --json number --jq '.number')"
+          echo "number=${number}" >> "$GITHUB_OUTPUT"
+          if [ -z "${{ inputs.pr_title }}" ]; then
+            gh pr edit "$number" --title "Demo PR #${number}"
+          fi
           exit 0
         fi
 
