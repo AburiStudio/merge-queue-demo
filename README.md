@@ -126,6 +126,18 @@ Use the bypass for an urgent fix. Everyone else still uses **Merge when ready**.
 5. GitHub removes the pull request from the queue. `main` does not change.
 6. Pull requests behind it stay in the queue. GitHub starts a new group without the failed pull request.
 
+The title says which result to expect. A good pull request is `Demo pull request #N (passes)`. A bad one is `Demo pull request #N (fails in the queue)`.
+
+**Action - Open Bad PRs** sets the commit subject to `fail`. Build on the pull request still passes. The queue runs Build again, and that run exits 1 when the commit subject contains `fail`.
+
+## When a pull request leaves the queue
+
+GitHub writes the removal on the pull request timeline. Open the pull request and read the latest entry. It names the reason, such as failing checks or a merge conflict, and links the failed Build run.
+
+The person who opened the pull request, and anyone watching it, gets that event in their GitHub notifications. This repository does not send any other alert.
+
+[The queue for `main`](https://github.com/AburiStudio/merge-queue-demo/queue/main) lists pull requests that are still waiting. A removed pull request disappears from that list. It stays open, so you can send it again with **Merge when ready** after the problem is fixed.
+
 ### Two pull requests edit the same file
 
 1. Run [Action - Merge Conflict PRs](https://github.com/AburiStudio/merge-queue-demo/actions/workflows/demo-conflict-pr.yml).

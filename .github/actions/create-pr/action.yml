@@ -62,7 +62,14 @@ runs:
       run: |
         set -euo pipefail
         branch="${{ steps.set-branch.outputs.branch }}"
-        title="${{ inputs.pr_title && inputs.pr_title || format('Created {0}', inputs.file_name) }}"
+        outcome="passes"
+        if [[ "${{ inputs.commit_message }}" == *fail* ]]; then
+          outcome="fails in the queue"
+        fi
+        title="${{ inputs.pr_title }}"
+        if [ -z "$title" ]; then
+          title="Demo pull request (${outcome})"
+        fi
         body="${{ inputs.pr_body }}"
         compare_url="https://github.com/${GITHUB_REPOSITORY}/compare/main...${branch}?quick_pull=1"
         echo "compare_url=${compare_url}" >> "$GITHUB_OUTPUT"
@@ -84,7 +91,7 @@ runs:
           number="$(gh pr view --json number --jq '.number')"
           echo "number=${number}" >> "$GITHUB_OUTPUT"
           if [ -z "${{ inputs.pr_title }}" ]; then
-            gh pr edit "$number" --title "Demo PR #${number}"
+            gh pr edit "$number" --title "Demo pull request #${number} (${outcome})"
           fi
           exit 0
         fi
