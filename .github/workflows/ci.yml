@@ -47,9 +47,8 @@ jobs:
           echo "pr_number=${{ needs.get_pr_number.outputs.pr_number }}"
       - id: get_commit_message
         run: echo "commit_message=$(git show -s --format=%s)" >> "$GITHUB_OUTPUT"
-      - name: Sleep 60s
-        if: github.event_name == 'pull_request'
-        run: sleep 60
+      - name: Sleep 30s
+        run: sleep 30
       - name: Fail
         if: ${{ github.event_name == 'merge_group' && contains(steps.get_commit_message.outputs.commit_message, 'fail') }}
         run: exit 1

@@ -1,6 +1,6 @@
 # Merge queue demo
 
-This repository shows a GitHub merge queue on `main`. The required check is **Build**. On a pull request, Build sleeps for 60 seconds and passes. In the queue, Build runs again and fails when the commit subject contains `fail`.
+This repository shows a GitHub merge queue on `main`. The required check is **Build**. Build sleeps for 30 seconds on a pull request and in the queue. In the queue, Build fails when the commit subject contains `fail`. The sleep keeps each queue entry visible long enough to watch.
 
 The queue page is [the merge queue for `main`](https://github.com/AburiStudio/merge-queue-demo/queue/main). The ruleset is [merge queue](https://github.com/AburiStudio/merge-queue-demo/rules/28686684).
 
