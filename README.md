@@ -19,6 +19,8 @@ Open the workflow and click **Run workflow**.
 
 These workflows use the default Actions token. They do not use a secret. If Build does not start on a new pull request, close the pull request and reopen it.
 
+The organization must allow GitHub Actions to create and approve pull requests. Open the organization settings, then Actions, then General, then Workflow permissions, and select that checkbox. A repository cannot turn this on while the organization forbids it. Until it is on, Run workflow pushes the branch and then fails with `GitHub Actions is not permitted to create or approve pull requests`.
+
 ## Settings on this repository
 
 | Setting | Value here | What it does |
