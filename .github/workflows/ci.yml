@@ -1,0 +1,55 @@
+name: CI
+on:
+  pull_request:
+  merge_group:
+
+jobs:
+  dump_contexts_to_log:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dump GitHub context
+        id: github_context_step
+        run: echo '${{ toJSON(github) }}'
+      - name: Dump job context
+        run: echo '${{ toJSON(job) }}'
+      - name: Dump steps context
+        run: echo '${{ toJSON(steps) }}'
+      - name: Dump runner context
+        run: echo '${{ toJSON(runner) }}'
+  get_pr_number:
+    runs-on: ubuntu-latest
+    outputs:
+      pr_number: ${{ steps.set-result.outputs.result || github.event.pull_request.number }}
+    steps:
+      - if: github.event_name == 'merge_group'
+        uses: actions/github-script@v8
+        id: set-result
+        env:
+          REF: ${{ github.ref }}
+        with:
+          script: return process.env.REF?.match(/pr-(\d+)/)[1]
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: [ get_pr_number ]
+    concurrency:
+      group: ${{ github.workflow }}-${{ needs.get_pr_number.outputs.pr_number || github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Get repo
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'merge_group' && github.event.merge_group.head_sha || github.event.pull_request.head.sha }}
+      - name: Show pull request or merge group
+        run: |
+          echo "event=${{ github.event_name }}"
+          echo "ref=${{ github.ref }}"
+          echo "pr_number=${{ needs.get_pr_number.outputs.pr_number }}"
+      - id: get_commit_message
+        run: echo "commit_message=$(git show -s --format=%s)" >> "$GITHUB_OUTPUT"
+      - name: Sleep 60s
+        if: github.event_name == 'pull_request'
+        run: sleep 60
+      - name: Fail
+        if: ${{ github.event_name == 'merge_group' && contains(steps.get_commit_message.outputs.commit_message, 'fail') }}
+        run: exit 1

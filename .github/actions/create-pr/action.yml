@@ -1,0 +1,53 @@
+name: Create PR
+description: Create a pull request that adds one file
+inputs:
+  file_name:
+    description: The name of the file to be created
+    default: DATA.txt
+    required: true
+  file_content:
+    description: The content of the file to be created
+    default: Hello World!
+    required: false
+  pr_title:
+    description: The title of the PR
+    required: false
+  pr_body:
+    description: The body of the PR
+    default: This PR was automatically created.
+    required: false
+  branch_name:
+    description: The name of the new PR branch
+    required: false
+  token:
+    description: The token to use for creating the PR
+    required: false
+  commit_message:
+    description: The commit message to use for the PR
+    required: false
+outputs:
+  pr_number:
+    description: The number of the PR created
+    value: ${{ steps.create-pr.outputs.number }}
+runs:
+  using: composite
+  steps:
+    - run: echo "${{ inputs.file_content }}" > "${{ inputs.file_name }}"
+      shell: bash
+    - id: set-uuid
+      run: echo "uuid=$(uuidgen)" >> "$GITHUB_OUTPUT"
+      shell: bash
+    - uses: stefanzweifel/git-auto-commit-action@v4
+      with:
+        branch: ${{ inputs.branch_name && inputs.branch_name || format('patch-{0}-{1}', inputs.file_name, steps.set-uuid.outputs.uuid) }}
+        create_branch: true
+        commit_message: ${{ inputs.commit_message || 'Automated Commit' }}
+    - run: git branch
+      shell: bash
+    - id: create-pr
+      run: |
+        gh pr create --title "${{ inputs.pr_title && inputs.pr_title || format('Created {0}', inputs.file_name) }}" --body "${{ inputs.pr_body }}"
+        echo "number=$(gh pr view --json number --jq '.number')" >> "$GITHUB_OUTPUT"
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token && inputs.token || github.token }}
