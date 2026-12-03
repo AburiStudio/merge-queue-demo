@@ -1,0 +1,57 @@
+name: Action - Open Release PR
+on:
+  workflow_dispatch:
+
+jobs:
+  open-release-pr:
+    name: Open Release PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Open or update the release pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch=demo-release
+          title='Release pull request'
+          body='This is the demo release pull request. It updates RELEASE.txt. Wait until the merge queue is empty before you merge it.'
+          stamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            git fetch origin "$branch"
+            git checkout -B "$branch" "origin/$branch"
+          else
+            git checkout -B "$branch" origin/main
+          fi
+
+          {
+            echo "Release demo"
+            echo "updated_at=$stamp"
+          } > RELEASE.txt
+
+          git add RELEASE.txt
+          if git diff --cached --quiet; then
+            echo "RELEASE.txt already matches this content."
+          else
+            git commit -m "Update RELEASE.txt for the release pull request"
+            git push -u origin "HEAD:$branch"
+          fi
+
+          existing=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --title "$title" --body "$body"
+            echo "Updated pull request #$existing"
+            gh pr view "$existing" --json url --jq .url
+          else
+            url=$(gh pr create --base main --head "$branch" --title "$title" --body "$body")
+            echo "Opened $url"
+          fi

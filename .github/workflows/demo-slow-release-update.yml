@@ -1,0 +1,77 @@
+name: Action - Slow Release Update
+on:
+  workflow_dispatch:
+
+jobs:
+  slow-release-update:
+    name: Slow Release Update
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      checks: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Find the open release pull request
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          number=$(gh pr list --base main --head demo-release --state open --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            echo "No open release pull request from demo-release. Run Action - Open Release PR first."
+            exit 1
+          fi
+          head_sha=$(gh pr view "$number" --json headRefOid --jq .headRefOid)
+          echo "pr_number=$number" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
+          echo "Found pull request #$number at $head_sha"
+      - name: Mark Release PR is current as failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.release.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          gh api --method POST "repos/${{ github.repository }}/check-runs" \
+            -f name='Release PR is current' \
+            -f head_sha="$HEAD_SHA" \
+            -f status=completed \
+            -f conclusion=failure \
+            -f 'output[title]=Release update is still running' \
+            -f 'output[summary]=The release update is still running. Wait for this check to pass before you treat the release pull request as current.'
+      - name: Wait 30 seconds
+        run: sleep 30
+      - name: Push a new RELEASE.txt commit
+        id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          stamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin demo-release
+          git checkout -B demo-release origin/demo-release
+          echo "release_update_at=$stamp" >> RELEASE.txt
+          git add RELEASE.txt
+          git commit -m "Append release update at $stamp"
+          git push origin HEAD:demo-release
+          new_sha=$(git rev-parse HEAD)
+          echo "head_sha=$new_sha" >> "$GITHUB_OUTPUT"
+          echo "Pushed $new_sha"
+      - name: Mark Release PR is current as success
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.push.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          gh api --method POST "repos/${{ github.repository }}/check-runs" \
+            -f name='Release PR is current' \
+            -f head_sha="$HEAD_SHA" \
+            -f status=completed \
+            -f conclusion=success \
+            -f 'output[title]=Release update finished' \
+            -f 'output[summary]=The release update finished. This head of the release pull request is current.'
