@@ -22,6 +22,7 @@ jobs:
           title='Release pull request'
           body='This is the demo release pull request. It updates RELEASE.txt. Wait until the merge queue is empty before you merge it.'
           stamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          compare_url="https://github.com/${GITHUB_REPOSITORY}/compare/main...${branch}?quick_pull=1"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -46,12 +47,32 @@ jobs:
             git push -u origin "HEAD:$branch"
           fi
 
-          existing=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
+          existing=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty' || true)
           if [ -n "$existing" ]; then
-            gh pr edit "$existing" --title "$title" --body "$body"
-            echo "Updated pull request #$existing"
-            gh pr view "$existing" --json url --jq .url
-          else
-            url=$(gh pr create --base main --head "$branch" --title "$title" --body "$body")
-            echo "Opened $url"
+            set +e
+            edit_out="$(gh pr edit "$existing" --title "$title" --body "$body" 2>&1)"
+            edit_status=$?
+            set -e
+            if [ "$edit_status" -eq 0 ]; then
+              echo "Updated pull request #$existing"
+              gh pr view "$existing" --json url --jq .url || true
+            else
+              echo "$edit_out"
+              echo "Pull request #$existing is already open for ${branch}"
+            fi
+            exit 0
           fi
+
+          set +e
+          create_out="$(gh pr create --base main --head "$branch" --title "$title" --body "$body" 2>&1)"
+          create_status=$?
+          set -e
+          if [ "$create_status" -eq 0 ]; then
+            echo "Opened $create_out"
+            exit 0
+          fi
+
+          echo "$create_out"
+          echo "Branch ${branch} is ready. This token cannot open a pull request."
+          echo "Open the pull request: ${compare_url}"
+          echo "Suggested title: ${title}"

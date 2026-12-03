@@ -13,8 +13,8 @@ These two workflows show a release pull request next to the queue. Wait until th
 | Open or update the release pull request from `demo-release` into `main` | [Action - Open Release PR](https://github.com/AburiStudio/merge-queue-demo/actions/workflows/demo-open-release-pr.yml) |
 | Simulate a slow release update | [Action - Slow Release Update](https://github.com/AburiStudio/merge-queue-demo/actions/workflows/demo-slow-release-update.yml) |
 
-1. Run **Action - Open Release PR**. It creates or updates branch `demo-release`, writes `RELEASE.txt`, and opens a pull request titled **Release pull request**.
-2. Run **Action - Slow Release Update**. It posts a check named **Release PR is current** as a failure on the current head, waits 30 seconds, pushes one new commit that appends a timestamp to `RELEASE.txt`, then posts that check as a success on the new head.
+1. Run **Action - Open Release PR**. It creates or updates branch `demo-release` and writes `RELEASE.txt`. When Actions cannot open a pull request, the job log prints a compare link. Open that link and create the pull request titled **Release pull request**.
+2. Run **Action - Slow Release Update** after that pull request is open. It posts a check named **Release PR is current** as a failure on the current head, waits 30 seconds, pushes one new commit that appends a timestamp to `RELEASE.txt`, then posts that check as a success on the new head.
 3. While the update runs, the release pull request shows **Release PR is current** as failed. After the update finishes, the new head shows the same check as passed.
 4. Watch [the merge queue for `main`](https://github.com/AburiStudio/merge-queue-demo/queue/main) if other pull requests are waiting. Merge the release pull request only when that queue is empty.
 
@@ -35,7 +35,7 @@ Open the workflow and click **Run workflow**.
 
 These workflows use the default Actions token. They do not use a secret. If Build does not start on a new pull request, close the pull request and reopen it.
 
-The organization must allow GitHub Actions to create and approve pull requests. Open the organization settings, then Actions, then General, then Workflow permissions, and select that checkbox. A repository cannot turn this on while the organization forbids it. Until it is on, Run workflow pushes the branch and then fails with `GitHub Actions is not permitted to create or approve pull requests`.
+This organization does not let GitHub Actions open pull requests. The demo workflows still push each branch and finish successfully. The job log prints a compare link such as `https://github.com/AburiStudio/merge-queue-demo/compare/main...<branch>?quick_pull=1`. Open that link and create the pull request yourself. After the pull request exists, use **Merge when ready**, **Action - Add PRs To Queue**, or **Action - Slow Release Update** as usual.
 
 ## Settings on this repository
 
@@ -111,7 +111,7 @@ Use the bypass for an urgent fix. Everyone else still uses **Merge when ready**.
 ### Two pull requests merge through the queue
 
 1. Run [Action - Open Good PRs](https://github.com/AburiStudio/merge-queue-demo/actions/workflows/demo-good-prs.yml) with count `2`.
-2. Each pull request adds a new `File<number>.txt` containing `Hello World!`.
+2. Open each compare link from the job log and create the pull request. Each one adds a new `File<number>.txt` containing `Hello World!`.
 3. Wait about one minute. Build passes on both pull requests.
 4. On each pull request, click **Merge when ready**, then **Confirm merge when ready**.
 5. Open [the queue](https://github.com/AburiStudio/merge-queue-demo/queue/main). GitHub runs Build on `gh-readonly-queue/main/pr-<number>`.
@@ -120,7 +120,7 @@ Use the bypass for an urgent fix. Everyone else still uses **Merge when ready**.
 ### A pull request fails in the queue and leaves
 
 1. Run [Action - Open Bad PRs](https://github.com/AburiStudio/merge-queue-demo/actions/workflows/demo-bad-prs.yml) with count `1`.
-2. The commit subject is `fail`. Build on the pull request still passes, because the failure step runs only for `merge_group`.
+2. Open the compare link from the job log and create the pull request. The commit subject is `fail`. Build on the pull request still passes, because the failure step runs only for `merge_group`.
 3. Click **Merge when ready**.
 4. The queue runs Build again. That run exits with code 1.
 5. GitHub removes the pull request from the queue. `main` does not change.
@@ -129,14 +129,14 @@ Use the bypass for an urgent fix. Everyone else still uses **Merge when ready**.
 ### Two pull requests edit the same file
 
 1. Run [Action - Merge Conflict PRs](https://github.com/AburiStudio/merge-queue-demo/actions/workflows/demo-conflict-pr.yml).
-2. The workflow opens two pull requests that both change `File1.txt`, then adds both to the queue with auto-merge.
+2. Open both compare links from the job log. Both branches change `File1.txt`. Create each pull request, then click **Merge when ready** on both (or run **Action - Add PRs To Queue** after Build is green).
 3. The first pull request merges.
 4. The second pull request no longer applies on `main`. GitHub removes it from the queue as a conflict.
 
 ### An admin skips the queue
 
 1. Run [Action - Open Good PRs](https://github.com/AburiStudio/merge-queue-demo/actions/workflows/demo-good-prs.yml) with count `1`.
-2. Open that pull request as a repository admin.
+2. Open the compare link, create the pull request, then open it as a repository admin.
 3. Select **Merge without waiting for requirements to be met (bypass branch protections)**.
 4. Click **Squash and merge**.
 5. The pull request is merged and does not appear in [the queue](https://github.com/AburiStudio/merge-queue-demo/queue/main).

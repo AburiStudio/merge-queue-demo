@@ -34,6 +34,15 @@ jobs:
         with:
           file_name: ${{ matrix.file_name }}
           file_content: ${{ matrix.file_content }}
-      - run: gh pr merge ${{ steps.create-pr.outputs.pr_number }} --squash --auto
+      - name: Enable auto-merge when a pull request exists
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.create-pr.outputs.pr_number }}
+          COMPARE_URL: ${{ steps.create-pr.outputs.compare_url }}
+        run: |
+          set -euo pipefail
+          if [ -n "${PR_NUMBER}" ]; then
+            gh pr merge "$PR_NUMBER" --squash --auto
+            exit 0
+          fi
+          echo "No pull request number. Open ${COMPARE_URL}, create the pull request, then click Merge when ready."

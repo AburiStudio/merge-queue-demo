@@ -1,5 +1,5 @@
 name: Create PR
-description: Create a pull request that adds one file
+description: Push a branch that adds one file, then open a pull request when the token allows it
 inputs:
   file_name:
     description: The name of the file to be created
@@ -27,8 +27,14 @@ inputs:
     required: false
 outputs:
   pr_number:
-    description: The number of the PR created
+    description: The number of the PR created, empty when only the branch was prepared
     value: ${{ steps.create-pr.outputs.number }}
+  compare_url:
+    description: Compare URL to open the pull request in the browser
+    value: ${{ steps.create-pr.outputs.compare_url }}
+  branch_name:
+    description: The branch that was pushed
+    value: ${{ steps.set-branch.outputs.branch }}
 runs:
   using: composite
   steps:
@@ -37,17 +43,52 @@ runs:
     - id: set-uuid
       run: echo "uuid=$(uuidgen)" >> "$GITHUB_OUTPUT"
       shell: bash
+    - id: set-branch
+      run: |
+        if [ -n "${{ inputs.branch_name }}" ]; then
+          echo "branch=${{ inputs.branch_name }}" >> "$GITHUB_OUTPUT"
+        else
+          echo "branch=patch-${{ inputs.file_name }}-${{ steps.set-uuid.outputs.uuid }}" >> "$GITHUB_OUTPUT"
+        fi
+      shell: bash
     - uses: stefanzweifel/git-auto-commit-action@v4
       with:
-        branch: ${{ inputs.branch_name && inputs.branch_name || format('patch-{0}-{1}', inputs.file_name, steps.set-uuid.outputs.uuid) }}
+        branch: ${{ steps.set-branch.outputs.branch }}
         create_branch: true
         commit_message: ${{ inputs.commit_message || 'Automated Commit' }}
     - run: git branch
       shell: bash
     - id: create-pr
       run: |
-        gh pr create --title "${{ inputs.pr_title && inputs.pr_title || format('Created {0}', inputs.file_name) }}" --body "${{ inputs.pr_body }}"
-        echo "number=$(gh pr view --json number --jq '.number')" >> "$GITHUB_OUTPUT"
+        set -euo pipefail
+        branch="${{ steps.set-branch.outputs.branch }}"
+        title="${{ inputs.pr_title && inputs.pr_title || format('Created {0}', inputs.file_name) }}"
+        body="${{ inputs.pr_body }}"
+        compare_url="https://github.com/${GITHUB_REPOSITORY}/compare/main...${branch}?quick_pull=1"
+        echo "compare_url=${compare_url}" >> "$GITHUB_OUTPUT"
+
+        existing="$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty' || true)"
+        if [ -n "$existing" ]; then
+          echo "number=${existing}" >> "$GITHUB_OUTPUT"
+          echo "Pull request #${existing} is already open for ${branch}"
+          gh pr view "$existing" --json url --jq .url || true
+          exit 0
+        fi
+
+        set +e
+        create_out="$(gh pr create --title "$title" --body "$body" 2>&1)"
+        create_status=$?
+        set -e
+        if [ "$create_status" -eq 0 ]; then
+          echo "$create_out"
+          echo "number=$(gh pr view --json number --jq '.number')" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        echo "$create_out"
+        echo "Branch ${branch} is ready. This token cannot open a pull request."
+        echo "Open the pull request: ${compare_url}"
+        echo "Suggested title: ${title}"
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token && inputs.token || github.token }}
