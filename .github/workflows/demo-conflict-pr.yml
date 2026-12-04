@@ -34,6 +34,7 @@ jobs:
         with:
           file_name: ${{ matrix.file_name }}
           file_content: ${{ matrix.file_content }}
+          token: ${{ secrets.PR_TOKEN }}
       - name: Enable auto-merge when a pull request exists
         env:
           GH_TOKEN: ${{ github.token }}

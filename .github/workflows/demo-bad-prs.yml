@@ -42,3 +42,4 @@ jobs:
           file_name: ${{ matrix.file_name }}
           file_content: ${{ matrix.file_content }}
           commit_message: ${{ matrix.commit_message }}
+          token: ${{ secrets.PR_TOKEN }}

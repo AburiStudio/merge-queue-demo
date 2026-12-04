@@ -15,7 +15,7 @@ jobs:
           fetch-depth: 0
       - name: Open or update the release pull request
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.PR_TOKEN || github.token }}
         run: |
           set -euo pipefail
           branch=demo-release
